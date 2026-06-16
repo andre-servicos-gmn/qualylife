@@ -1,0 +1,197 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   Tokens de tema (CSS variables).
+
+   Cada cor tem uma unica fonte: os canais RGB em "--x-rgb"
+   (formato exigido pelo Tailwind para gerar variacoes de opacidade,
+   ex.: bg-brand/15). As cores completas "--x" sao derivadas e usadas
+   no CSS cru e nos graficos.
+
+   Para trocar a cor da marca pela identidade da Qualylife, altere
+   SOMENTE --brand-rgb (e, se quiser, --brand-soft-rgb). E o unico lugar.
+   ============================================================ */
+:root {
+  --bg-rgb: 11 11 15; /* #0B0B0F fundo */
+  --surface-rgb: 20 20 27; /* #14141B cards */
+  --surface-2-rgb: 27 27 36; /* #1B1B24 cards aninhados, hover */
+  --border-rgb: 38 38 51; /* #262633 hairlines */
+  --brand-rgb: 232 130 30; /* #E8821E laranja Qualylife: primario / acoes / destaque */
+  --brand-soft-rgb: 244 162 76; /* #F4A24C laranja claro: gradientes e realces */
+  --text-rgb: 236 236 242; /* #ECECF2 */
+  --muted-rgb: 154 154 171; /* #9A9AAB */
+  --good-rgb: 52 211 153; /* #34D399 nota alta */
+  --warn-rgb: 245 158 11; /* #F59E0B atencao */
+  --bad-rgb: 239 68 68; /* #EF4444 incoerencia / nota baixa */
+
+  /* Cores completas derivadas (CSS cru, graficos, gradientes). */
+  --bg: rgb(var(--bg-rgb));
+  --surface: rgb(var(--surface-rgb));
+  --surface-2: rgb(var(--surface-2-rgb));
+  --border: rgb(var(--border-rgb));
+  --brand: rgb(var(--brand-rgb));
+  --brand-soft: rgb(var(--brand-soft-rgb));
+  --text: rgb(var(--text-rgb));
+  --muted: rgb(var(--muted-rgb));
+  --good: rgb(var(--good-rgb));
+  --warn: rgb(var(--warn-rgb));
+  --bad: rgb(var(--bad-rgb));
+
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: "Inter", system-ui, sans-serif;
+    font-feature-settings: "cv05", "ss01";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Inter Tight", system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* Foco de teclado visivel e consistente em toda a interface. */
+  :focus-visible {
+    outline: 2px solid var(--brand-soft);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Scrollbar discreta, condizente com o tema escuro. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--surface-2);
+    border-radius: 999px;
+    border: 2px solid var(--bg);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border);
+  }
+}
+
+@layer components {
+  /* Toda metrica numerica e nota usa mono, como leitura de instrumento. */
+  .metric {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.4),
+      0 8px 24px -16px rgba(0, 0, 0, 0.6);
+  }
+
+  /* Placeholder de carregamento com shimmer discreto. */
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--surface) 25%,
+      var(--surface-2) 37%,
+      var(--surface) 63%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+}
+
+/* Respeita usuarios que pedem menos movimento. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   Impressao: isola apenas o relatorio executivo.
+   Tudo com [data-print-hide] some; o documento abre em fundo
+   branco, tipografia preta, pronto para "Salvar como PDF".
+   ============================================================ */
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  /* Solta os containers de altura fixa do app para o conteudo fluir. */
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  [data-print-area] {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  /* O documento e tudo dentro dele em tipografia escura sobre branco. */
+  [data-print-area],
+  [data-print-area] * {
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+
+  [data-print-area] .print-block {
+    background: #ffffff !important;
+    border: 1px solid #dddddd !important;
+    break-inside: avoid;
+  }
+
+  /* O laranja da marca sobrevive a regra de texto escuro: o logo da
+     Qualylife sai colorido no PDF (laranja + preto sobre branco). */
+  [data-print-area] .logo-brand {
+    color: rgb(var(--brand-rgb)) !important;
+  }
+
+  /* Fundo do conteudo tematizado vira branco na impressao, e a marca do
+     cliente sai com a propria cor. */
+  [data-theme-scope] {
+    background: #ffffff !important;
+  }
+  [data-print-area] .marca-cliente {
+    color: rgb(var(--brand-rgb)) !important;
+  }
+}
