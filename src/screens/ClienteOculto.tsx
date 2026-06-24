@@ -33,10 +33,19 @@ import { useCliente } from "../store/ClienteContext";
 import type { CoresResolvidas } from "../theme";
 import { textoContraste } from "../theme";
 import { ChartCard } from "../components/ChartCard";
+import {
+  type CampoEditavel,
+  GraficoEditavel,
+} from "../components/GraficoEditavel";
 
 function pct(n: number): string {
   return `${n.toFixed(1).replace(".", ",")}%`;
 }
+
+const CAMPOS_VISITA: CampoEditavel[] = [
+  { key: "v1", rotulo: "Visita 1", min: 0, max: 100, step: 1 },
+  { key: "v2", rotulo: "Visita 2", min: 0, max: 100, step: 1 },
+];
 
 // Fatias nao-conformes em cinza (como no modelo: marca + cinza claro).
 const COR_NAO = "#D1D5DB";
@@ -121,42 +130,67 @@ export function ClienteOculto() {
 
       {/* Barras agrupadas */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <ChartCard titulo="Media de nota por mes" descricao="Comparativo Visita 1 e Visita 2">
-          <Barras dados={dados.mes} cores={cores} rotulos />
-        </ChartCard>
-        <ChartCard titulo="Media de nota por area" descricao="Comparativo por eixo de avaliacao">
-          <Barras dados={dados.area} cores={cores} curto />
-        </ChartCard>
+        <GraficoEditavel
+          titulo="Media de nota por mes"
+          descricao="Comparativo Visita 1 e Visita 2"
+          dados={dados.mes}
+          rotuloKey="rotulo"
+          campos={CAMPOS_VISITA}
+          render={(d) => <Barras dados={d} cores={cores} rotulos />}
+        />
+        <GraficoEditavel
+          titulo="Media de nota por area"
+          descricao="Comparativo por eixo de avaliacao"
+          dados={dados.area}
+          rotuloKey="rotulo"
+          campos={CAMPOS_VISITA}
+          render={(d) => <Barras dados={d} cores={cores} curto />}
+        />
       </div>
 
-      <ChartCard titulo="Media de nota por unidade" descricao="Comparativo Visita 1 e Visita 2 por loja">
-        <div className="overflow-x-auto">
-          <div style={{ minWidth: Math.max(640, dados.unidade.length * 70) }}>
-            <Barras dados={dados.unidade} cores={cores} altura={260} />
-          </div>
-        </div>
-      </ChartCard>
-
-      {/* Donuts por pergunta, agrupados por area */}
-      <section className="flex flex-col gap-4">
-        <h3 className="text-sm font-semibold text-text">Resultado por pergunta</h3>
-        {AREAS.map((area) => {
-          const perguntas = dados.perguntas.filter((p) => p.area === area.id);
-          if (perguntas.length === 0) return null;
-          return (
-            <div key={area.id}>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
-                {area.nome}
-              </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {perguntas.map((p) => (
-                  <PizzaCard key={p.id} d={p} cores={cores} />
-                ))}
-              </div>
+      <GraficoEditavel
+        titulo="Media de nota por unidade"
+        descricao="Comparativo Visita 1 e Visita 2 por loja"
+        dados={dados.unidade}
+        rotuloKey="rotulo"
+        campos={CAMPOS_VISITA}
+        render={(d) => (
+          <div className="overflow-x-auto">
+            <div style={{ minWidth: Math.max(640, d.length * 70) }}>
+              <Barras dados={d} cores={cores} altura={260} />
             </div>
-          );
-        })}
-      </section>
+          </div>
+        )}
+      />
+
+      {/* Pizzas por pergunta, agrupadas por area */}
+      <GraficoEditavel
+        titulo="Resultado por pergunta"
+        descricao="Percentual de conformidade (Sim) por pergunta"
+        dados={dados.perguntas}
+        rotuloKey="texto"
+        campos={[{ key: "sim", rotulo: "Sim %", min: 0, max: 100, step: 1 }]}
+        render={(d) => (
+          <div className="flex flex-col gap-4">
+            {AREAS.map((area) => {
+              const perguntas = d.filter((p) => p.area === area.id);
+              if (perguntas.length === 0) return null;
+              return (
+                <div key={area.id}>
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+                    {area.nome}
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {perguntas.map((p) => (
+                      <PizzaCard key={p.id} d={p} cores={cores} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      />
 
       {/* Comentarios */}
       <ChartCard titulo="Comentarios dos avaliadores" descricao="Relatos abertos por unidade">
@@ -236,9 +270,11 @@ function Barras({
 }
 
 function PizzaCard({ d, cores }: { d: DonutPergunta; cores: CoresResolvidas }) {
+  // "Nao" e derivado do "Sim" editado, para o total fechar em 100%.
+  const nao = Math.max(0, 100 - d.sim - d.na);
   const fatias = [
     { nome: "Sim", valor: d.sim, cor: cores.brand },
-    { nome: "Nao", valor: d.nao, cor: COR_NAO },
+    { nome: "Nao", valor: nao, cor: COR_NAO },
     ...(d.na > 0.5 ? [{ nome: "N.A.", valor: d.na, cor: COR_NA }] : []),
   ].filter((f) => f.valor > 0);
 
@@ -287,7 +323,7 @@ function PizzaCard({ d, cores }: { d: DonutPergunta; cores: CoresResolvidas }) {
           </li>
           <li className="flex items-center justify-between gap-2">
             <Legenda cor={COR_NAO} rotulo="Nao" />
-            <span className="metric text-text">{pct(d.nao)}</span>
+            <span className="metric text-text">{pct(nao)}</span>
           </li>
           {d.na > 0.5 && (
             <li className="flex items-center justify-between gap-2">

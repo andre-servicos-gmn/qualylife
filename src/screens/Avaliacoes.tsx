@@ -146,7 +146,7 @@ function Linha({
 }
 
 function Detalhe({ av }: { av: Avaliacao }) {
-  const { cliente } = useCliente();
+  const { cliente, correcoes } = useCliente();
   const crits = criteriosAtivos(cliente);
   const mapaCom = mapaComentario[cliente.id] ?? {};
   const incoerencias = incoerenciasDaAvaliacao(av, crits, mapaCom);
@@ -204,14 +204,17 @@ function Detalhe({ av }: { av: Avaliacao }) {
             Comentarios do avaliador
           </p>
           <div className="flex flex-col gap-2.5">
-            {Object.entries(av.comentarios).map(([chave, texto]) => (
-              <Comentario
-                key={chave}
-                rotulo={rotuloComentario(chave)}
-                texto={texto}
-                alerta={evidencias.has(texto)}
-              />
-            ))}
+            {Object.entries(av.comentarios).map(([chave, texto]) => {
+              const textoEf = correcoes[`${av.id}:${chave}`] ?? texto;
+              return (
+                <Comentario
+                  key={chave}
+                  rotulo={rotuloComentario(chave)}
+                  texto={textoEf}
+                  alerta={evidencias.has(textoEf)}
+                />
+              );
+            })}
           </div>
 
           {incoerencias.length > 0 && (

@@ -21,11 +21,17 @@ export function Heatmap({
   unidades,
   criterios,
   cores,
+  editando = false,
+  overrides,
+  aoEditar,
 }: {
   avaliacoes: Avaliacao[];
   unidades: Unidade[];
   criterios: Criterio[];
   cores: CoresResolvidas;
+  editando?: boolean;
+  overrides?: Record<string, number>;
+  aoEditar?: (chave: string, valor: number) => void;
 }) {
   const matriz = matrizUnidadeCriterio(avaliacoes, unidades, criterios);
   const colunas = `minmax(110px, 1.4fr) repeat(${criterios.length}, minmax(52px, 1fr))`;
@@ -57,14 +63,20 @@ export function Heatmap({
               <div className="truncate pr-2 text-xs text-text" title={unidade.nome}>
                 {unidade.nome}
               </div>
-              {matriz[i].map((celula) => (
-                <Celula
-                  key={celula.criterioId}
-                  valor={celula.valor}
-                  temDado={celula.temDado}
-                  cores={cores}
-                />
-              ))}
+              {matriz[i].map((celula) => {
+                const chave = `${celula.unidadeId}:${celula.criterioId}`;
+                const valor = overrides?.[chave] ?? celula.valor;
+                return (
+                  <Celula
+                    key={celula.criterioId}
+                    valor={valor}
+                    temDado={celula.temDado}
+                    cores={cores}
+                    editando={editando}
+                    aoEditar={(v) => aoEditar?.(chave, v)}
+                  />
+                );
+              })}
             </div>
           ))}
         </div>
@@ -79,10 +91,14 @@ function Celula({
   valor,
   temDado,
   cores,
+  editando,
+  aoEditar,
 }: {
   valor: number;
   temDado: boolean;
   cores: CoresResolvidas;
+  editando?: boolean;
+  aoEditar?: (valor: number) => void;
 }) {
   if (!temDado) {
     return (
@@ -92,16 +108,28 @@ function Celula({
     );
   }
   const fundo = corDaNotaTema(valor, cores);
+  if (editando) {
+    return (
+      <div className="flex h-9 items-center justify-center rounded-md" style={{ backgroundColor: fundo }}>
+        <input
+          type="number"
+          min={0}
+          max={5}
+          step={0.1}
+          value={Number(valor.toFixed(2))}
+          onChange={(e) => aoEditar?.(Number(e.target.value))}
+          className="metric h-7 w-12 rounded bg-white/85 px-1 text-center text-xs font-semibold text-[#0b0b0f] outline-none"
+        />
+      </div>
+    );
+  }
   return (
     <div
       className="flex h-9 items-center justify-center rounded-md"
       style={{ backgroundColor: fundo }}
       title={`Nota ${fmtScore(valor)}`}
     >
-      <span
-        className="metric text-xs font-semibold"
-        style={{ color: textoContraste(fundo) }}
-      >
+      <span className="metric text-xs font-semibold" style={{ color: textoContraste(fundo) }}>
         {fmtScore(valor)}
       </span>
     </div>

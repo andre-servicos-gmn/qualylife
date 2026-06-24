@@ -31,6 +31,28 @@ function persistirNovos(lista: Cliente[]) {
   }
 }
 
+// Correcoes de portugues aplicadas e itens marcados como resolvidos.
+// Chave = `${avaliacaoId}:${campo do comentario}`.
+const CHAVE_COR = "qualylife:correcoes";
+const CHAVE_RES = "qualylife:resolvidas";
+
+function carregarMapa<T>(chave: string): Record<string, T> {
+  try {
+    const cru = localStorage.getItem(chave);
+    return cru ? (JSON.parse(cru) as Record<string, T>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistirMapa(chave: string, mapa: object) {
+  try {
+    localStorage.setItem(chave, JSON.stringify(mapa));
+  } catch {
+    // ignora
+  }
+}
+
 export interface OverrideCliente {
   brand?: BrandConfig;
   criterios?: Criterio[];
@@ -75,6 +97,12 @@ interface ClienteCtx {
   salvarConfig: (id: string, patch: OverrideCliente) => void;
   restaurarPadrao: (id: string) => void;
   criarCliente: (cliente: Cliente) => void;
+  /** Correcoes de comentario aplicadas (chave -> texto corrigido). */
+  correcoes: Record<string, string>;
+  /** Itens de revisao marcados como resolvidos (chave -> true). */
+  resolvidas: Record<string, true>;
+  aplicarCorrecao: (chave: string, texto: string) => void;
+  alternarResolvida: (chave: string) => void;
 }
 
 const Ctx = createContext<ClienteCtx | null>(null);
@@ -82,6 +110,12 @@ const Ctx = createContext<ClienteCtx | null>(null);
 export function ClienteProvider({ children }: { children: ReactNode }) {
   const [overrides, setOverrides] = useState<Overrides>(() => carregar());
   const [novos, setNovos] = useState<Cliente[]>(() => carregarNovos());
+  const [correcoes, setCorrecoes] = useState<Record<string, string>>(() =>
+    carregarMapa<string>(CHAVE_COR),
+  );
+  const [resolvidas, setResolvidas] = useState<Record<string, true>>(() =>
+    carregarMapa<true>(CHAVE_RES),
+  );
   const [clienteId, setClienteId] = useState<string>(CLIENTE_PADRAO);
 
   const clientes = useMemo(
@@ -121,6 +155,24 @@ export function ClienteProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const aplicarCorrecao = useCallback((chave: string, texto: string) => {
+    setCorrecoes((atual) => {
+      const prox = { ...atual, [chave]: texto };
+      persistirMapa(CHAVE_COR, prox);
+      return prox;
+    });
+  }, []);
+
+  const alternarResolvida = useCallback((chave: string) => {
+    setResolvidas((atual) => {
+      const prox = { ...atual };
+      if (prox[chave]) delete prox[chave];
+      else prox[chave] = true;
+      persistirMapa(CHAVE_RES, prox);
+      return prox;
+    });
+  }, []);
+
   const valor: ClienteCtx = {
     clientes,
     cliente,
@@ -130,6 +182,10 @@ export function ClienteProvider({ children }: { children: ReactNode }) {
     salvarConfig,
     restaurarPadrao,
     criarCliente,
+    correcoes,
+    resolvidas,
+    aplicarCorrecao,
+    alternarResolvida,
   };
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;

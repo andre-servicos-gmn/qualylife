@@ -8,6 +8,7 @@ import {
   Gauge,
   type LucideIcon,
   Settings2,
+  SpellCheck,
   TrendingUp,
   UserPlus,
   Users,
@@ -20,11 +21,14 @@ import {
 } from "../data/seed";
 import { nps, scoreRede } from "../data/metrics";
 import { detectarIncoerencias } from "../data/incoherence";
+import { detectarErrosTexto } from "../data/portugues";
+import { useCliente } from "../store/ClienteContext";
 import { BRAND_QUALYLIFE, coresDeMarca } from "../theme";
 import { SeloMeta } from "../components/SeloMeta";
 import { ScoreRing } from "../components/ScoreRing";
 import { IncoerenciasModal } from "../components/IncoerenciasModal";
 import { NovoClienteModal } from "../components/NovoClienteModal";
+import { RevisaoModal } from "../components/RevisaoModal";
 import { fmtNps, fmtScore } from "../format";
 
 const CORES = coresDeMarca(BRAND_QUALYLIFE);
@@ -35,17 +39,34 @@ interface StatsCliente {
   score: number;
   nps: number;
   incoerencias: number;
+  errosPt: number;
 }
 
-function stats(cli: Cliente): StatsCliente {
+function stats(
+  cli: Cliente,
+  correcoes: Record<string, string>,
+  resolvidas: Record<string, true>,
+): StatsCliente {
   const avs = avaliacoesDoCliente(cli.id);
   const crits = criteriosAtivos(cli);
+  const errosPt = avs.reduce(
+    (acc, av) =>
+      acc +
+      Object.entries(av.comentarios).reduce((s, [campo, original]) => {
+        const chave = `${av.id}:${campo}`;
+        if (resolvidas[chave]) return s;
+        const texto = correcoes[chave] ?? original;
+        return s + detectarErrosTexto(texto).length;
+      }, 0),
+    0,
+  );
   return {
     avaliacoes: avs.length,
     unidades: unidadesDoCliente(cli.id).length,
     score: scoreRede(avs, crits),
     nps: nps(avs),
     incoerencias: detectarIncoerencias(avs, crits, mapaComentario[cli.id] ?? {}).length,
+    errosPt,
   };
 }
 
@@ -60,9 +81,11 @@ export function AdminPanel({
   aoConfigurar: (id: string) => void;
   notificar: (m: string) => void;
 }) {
+  const { correcoes, resolvidas } = useCliente();
   const [verCliente, setVerCliente] = useState<Cliente | null>(null);
+  const [verErrosDe, setVerErrosDe] = useState<Cliente | null>(null);
   const [novoAberto, setNovoAberto] = useState(false);
-  const todos = clientes.map((c) => ({ cliente: c, s: stats(c) }));
+  const todos = clientes.map((c) => ({ cliente: c, s: stats(c, correcoes, resolvidas) }));
   const totalAval = todos.reduce((acc, t) => acc + t.s.avaliacoes, 0);
   const totalUnid = todos.reduce((acc, t) => acc + t.s.unidades, 0);
   const totalInc = todos.reduce((acc, t) => acc + t.s.incoerencias, 0);
@@ -120,6 +143,7 @@ export function AdminPanel({
               aoAbrir={() => aoAbrir(cliente.id)}
               aoConfigurar={() => aoConfigurar(cliente.id)}
               aoVerIncoerencias={() => setVerCliente(cliente)}
+              aoRevisar={() => setVerErrosDe(cliente)}
             />
           ))}
         </div>
@@ -140,6 +164,10 @@ export function AdminPanel({
 
       {novoAberto && (
         <NovoClienteModal aoFechar={() => setNovoAberto(false)} notificar={notificar} />
+      )}
+
+      {verErrosDe && (
+        <RevisaoModal cliente={verErrosDe} aoFechar={() => setVerErrosDe(null)} />
       )}
     </div>
   );
@@ -184,12 +212,14 @@ function CardCliente({
   aoAbrir,
   aoConfigurar,
   aoVerIncoerencias,
+  aoRevisar,
 }: {
   cliente: Cliente;
   s: StatsCliente;
   aoAbrir: () => void;
   aoConfigurar: () => void;
   aoVerIncoerencias: () => void;
+  aoRevisar: () => void;
 }) {
   return (
     <div
@@ -208,16 +238,33 @@ function CardCliente({
         <span className="rounded-full border border-border bg-surface-2/60 px-2.5 py-0.5 text-[11px] font-medium text-muted">
           {cliente.segmento}
         </span>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            aoConfigurar();
-          }}
-          title="Configurar identidade e criterios"
-          className="-mr-1 -mt-1 rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-text"
-        >
-          <Settings2 size={16} />
-        </button>
+        <div className="-mr-1 -mt-1 flex items-center gap-0.5">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              aoRevisar();
+            }}
+            title={`Revisao de respostas (${s.errosPt} ${s.errosPt === 1 ? "erro" : "erros"} de portugues)`}
+            className="relative rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          >
+            <SpellCheck size={16} className={s.errosPt > 0 ? "text-bad" : ""} />
+            {s.errosPt > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-bad px-1 text-[9px] font-bold leading-none text-white">
+                {s.errosPt}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              aoConfigurar();
+            }}
+            title="Configurar identidade e criterios"
+            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          >
+            <Settings2 size={16} />
+          </button>
+        </div>
       </div>
 
       <h3 className="mt-3 font-display text-xl font-bold text-text">
